@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>S.P.Q.R. Imperial Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Fauna+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --marble: #f5f5f5;
+            --gold: #d4af37;
+            --crimson: #800000;
+            --dark-bg: #1a1a1a;
+            --dark-card: #2d2d2d;
+            --transition: all 0.3s ease;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Fauna One', serif;
+            background: var(--marble);
+            color: #333;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        body.night-mode { background: var(--dark-bg); color: white; }
+
+        header {
+            background: var(--crimson);
+            color: white;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .logo { font-family: 'Cinzel', serif; font-size: 1.2rem; letter-spacing: 2px; }
+
+        .settings-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            background: rgba(0,0,0,0.05);
+        }
+
+        .settings-bar select {
+            padding: 5px;
+            border-radius: 4px;
+            border: 1px solid var(--gold);
+            font-family: 'Cinzel';
+            font-size: 0.7rem;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 10px;
+            font-family: 'Cinzel', serif;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        #victory-banner {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            color: var(--gold);
+            height: 30px;
+            text-align: center;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 8px;
+            width: 85vmin;
+            height: 85vmin;
+            max-width: 320px;
+            max-height: 320px;
+            background: #ccc;
+            padding: 8px;
+            border-radius: 12px;
+        }
+
+        .cell {
+            background: white;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-family: 'Cinzel', serif;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .night-mode .cell { background: var(--dark-card); color: white; }
+        .cell.win { background: var(--gold) !important; color: white !important; }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .quiz-card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            width: 85%;
+            max-width: 380px;
+            text-align: center;
+            border: 3px solid var(--gold);
+        }
+
+        .night-mode .quiz-card { background: var(--dark-card); color: white; }
+        .quiz-q { font-size: 1rem; margin-bottom: 15px; font-weight: bold; text-transform: none; }
+        .quiz-options { display: grid; gap: 8px; }
+        
+        .quiz-btn {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #f9f9f9;
+            font-family: 'Fauna One', serif;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: none;
+        }
+
+        .quiz-btn.ai-selected { background: var(--gold) !important; color: white; }
+        #feedback { margin-top: 15px; font-weight: bold; min-height: 1.2rem; }
+
+        .reset-btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: var(--crimson);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-family: 'Cinzel';
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body id="body">
+
+<header><div class="logo">S·P·Q·R LUDUS</div></header>
+
+<div class="settings-bar">
+    <select id="mode-select" onchange="resetScores()">
+        <option value="ai">Против ИИ</option>
+        <option value="pvp">2 Игрока</option>
+    </select>
+    <select id="diff-select" onchange="resetGame()">
+        <option value="hard">Сложность: Цезарь</option>
+        <option value="med">Сложность: Легионер</option>
+        <option value="easy">Сложность: Ученик</option>
+    </select>
+    <select id="glyph-select" onchange="updateGlyphs()">
+        <option value="std">X / O</option>
+        <option value="rom">⚔️ / 🌿</option>
+    </select>
+    <select onchange="document.getElementById('body').className = this.value === 'night' ? 'night-mode' : ''">
+        <option value="day">Тема: День</option>
+        <option value="night">Тема: Ночь</option>
+    </select>
+</div>
+
+<div class="scoreboard">
+    <div>P1 (X): <span id="s1">0</span></div>
+    <div>Ничья: <span id="sd">0</span></div>
+    <div>P2 (O): <span id="s2">0</span></div>
+</div>
+
+<main>
+    <div id="victory-banner"></div>
+    <div class="board" id="board"></div>
+    <button class="reset-btn" onclick="resetGame()">Начать заново</button>
+</main>
+
+<div class="overlay" id="quiz-overlay">
+    <div class="quiz-card">
+        <h2 id="quiz-title" style="color:var(--gold); font-family:'Cinzel'; font-size: 1rem;">ИСПЫТАНИЕ ОРАКУЛА</h2>
+        <p class="quiz-q" id="q-text"></p>
+        <div class="quiz-options" id="q-options"></div>
+        <div id="feedback"></div>
+    </div>
+</div>
+
+<script>
+    const allQuestions = [
+        ["Как произносится окончание в слове: jumped?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: played?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: wanted?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: washed?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: cleaned?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: skated?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: laughed?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: smiled?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: needed?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: cooked?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: danced?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: called?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: shouted?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: fixed?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: loved?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: painted?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: helped?", "[t]", "[d]", "[id]", 1],
+        ["Как произносится окончание в слове: opened?", "[t]", "[d]", "[id]", 2],
+        ["Как произносится окончание в слове: visited?", "[t]", "[d]", "[id]", 3],
+        ["Как произносится окончание в слове: watched?", "[t]", "[d]", "[id]", 1]
+    ];
+
+    let pool = []; // Пул доступных индексов вопросов
+    let board = Array(9).fill(null);
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let scores = {X: 0, O: 0, D: 0};
+    let pendingIdx = null;
+    let glyphs = {X: 'X', O: 'O'};
+
+    // Инициализация пула вопросов
+    function resetQuestionPool() {
+        pool = Array.from({length: allQuestions.length}, (_, i) => i);
+    }
+
+    function getNextQuestion() {
+        if (pool.length === 0) resetQuestionPool();
+        const randomIndex = Math.floor(Math.random() * pool.length);
+        const questionIndex = pool.splice(randomIndex, 1)[0];
+        return allQuestions[questionIndex];
+    }
+
+    function updateGlyphs() {
+        const val = document.getElementById('glyph-select').value;
+        glyphs = val === 'rom' ? {X: '⚔️', O: '🌿'} : {X: 'X', O: 'O'};
+        render();
+    }
+
+    function render() {
+        const b = document.getElementById('board');
+        b.innerHTML = '';
+        board.forEach((c, i) => {
+            const d = document.createElement('div');
+            d.className = 'cell' + (c ? ' taken' : '');
+            d.textContent = c ? glyphs[c] : '';
+            d.onclick = () => handleClick(i);
+            b.appendChild(d);
+        });
+    }
+
+    function handleClick(i) {
+        if (!gameActive || board[i] || (document.getElementById('mode-select').value === 'ai' && currentPlayer === 'O')) return;
+        pendingIdx = i;
+        showQuiz(false);
+    }
+
+    function showQuiz(isAI) {
+        const q = getNextQuestion();
+        const overlay = document.getElementById('quiz-overlay');
+        document.getElementById('q-text').textContent = q[0];
+        document.getElementById('feedback').textContent = '';
+        const container = document.getElementById('q-options');
+        container.innerHTML = '';
+        overlay.style.display = 'flex';
+
+        [1,2,3].forEach(n => {
+            const b = document.createElement('button');
+            b.className = 'quiz-btn';
+            b.textContent = q[n];
+            if (!isAI) b.onclick = () => {
+                if (n === q[4]) {
+                    document.getElementById('feedback').textContent = "ПРАВИЛЬНО!";
+                    setTimeout(() => { overlay.style.display = 'none'; move(pendingIdx); }, 600);
+                } else {
+                    document.getElementById('feedback').textContent = "Попробуй еще раз!";
+                    // При ошибке вызываем новый вопрос из пула
+                    setTimeout(() => showQuiz(false), 1000);
+                }
+            };
+            container.appendChild(b);
+        });
+
+        if (isAI) {
+            document.getElementById('quiz-title').textContent = "ЦЕЗАРЬ ДУМАЕТ...";
+            setTimeout(() => {
+                container.children[q[4]-1].classList.add('ai-selected');
+                document.getElementById('feedback').textContent = "ОТВЕТ ВЕРЕН";
+                setTimeout(() => { overlay.style.display = 'none'; move(pendingIdx); }, 1000);
+            }, 2500);
+        } else {
+            document.getElementById('quiz-title').textContent = "ВОПРОС ДЛЯ " + (currentPlayer === 'X' ? 'P1' : 'P2');
+        }
+    }
+
+    function move(i) {
+        board[i] = currentPlayer;
+        render();
+        const win = checkWin(board);
+        if (win) return endGame(currentPlayer, win);
+        if (board.every(c => c !== null)) return endGame('D');
+        
+        currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+        if (document.getElementById('mode-select').value === 'ai' && currentPlayer === 'O') {
+            setTimeout(aiLogic, 1200);
+        }
+    }
+
+    function aiLogic() {
+        const diff = document.getElementById('diff-select').value;
+        const avail = board.map((v, i) => v === null ? i : null).filter(v => v !== null);
+        
+        if (diff === 'easy') {
+            pendingIdx = avail[Math.floor(Math.random() * avail.length)];
+        } else if (diff === 'med') {
+            pendingIdx = Math.random() > 0.4 ? minimax(board, 'O').index : avail[Math.floor(Math.random() * avail.length)];
+        } else {
+            pendingIdx = minimax(board, 'O').index;
+        }
+        showQuiz(true);
+    }
+
+    function minimax(newBoard, player) {
+        const avail = newBoard.map((v, i) => v === null ? i : null).filter(v => v !== null);
+        const win = checkWin(newBoard);
+        
+        if (win) {
+            return {score: newBoard[win[0]] === 'O' ? 10 : -10};
+        } else if (avail.length === 0) {
+            return {score: 0};
+        }
+
+        const moves = [];
+        for (let i of avail) {
+            let m = {index: i};
+            newBoard[i] = player;
+            m.score = minimax(newBoard, player === 'O' ? 'X' : 'O').score;
+            newBoard[i] = null;
+            moves.push(m);
+        }
+
+        let bestMove;
+        if (player === 'O') {
+            let bestScore = -Infinity;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score > bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        } else {
+            let bestScore = Infinity;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score < bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        }
+        return moves[bestMove];
+    }
+
+    function checkWin(b) {
+        const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        for (let [x,y,z] of lines) {
+            if (b[x] && b[x] === b[y] && b[x] === b[z]) return [x,y,z];
+        }
+        return null;
+    }
+
+    function endGame(winner, line) {
+        gameActive = false;
+        const banner = document.getElementById('victory-banner');
+        if (winner === 'D') {
+            banner.textContent = "AEQUALITAS! (НИЧЬЯ)";
+            scores.D++;
+        } else {
+            banner.textContent = "VICTORIA! ПОБЕДА " + (winner === 'X' ? "P1" : "P2");
+            scores[winner]++;
+            line.forEach(idx => document.getElementById('board').children[idx].classList.add('win'));
+        }
+        document.getElementById('s1').textContent = scores.X;
+        document.getElementById('s2').textContent = scores.O;
+        document.getElementById('sd').textContent = scores.D;
+    }
+
+    function resetGame() {
+        board = Array(9).fill(null);
+        currentPlayer = 'X';
+        gameActive = true;
+        document.getElementById('victory-banner').textContent = '';
+        render();
+        // Мы не сбрасываем пул вопросов здесь, чтобы вопросы не повторялись между раундами
+    }
+
+    function resetScores() {
+        scores = {X: 0, O: 0, D: 0};
+        document.getElementById('s1').textContent = 0;
+        document.getElementById('s2').textContent = 0;
+        document.getElementById('sd').textContent = 0;
+        resetGame();
+    }
+
+    resetQuestionPool();
+    render();
+</script>
+</body>
+</html>
